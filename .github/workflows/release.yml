@@ -2,7 +2,7 @@ name: release
 
 # When a new version (the `version` in dist.ini) lands on main:
 #   1. create a GitHub release, which tags the commit that was pushed
-#      (the merge commit of the PR) with the version
+#      (the merge commit of the PR) with v<version>
 #   2. run `dzil release`, which builds the tarball, runs the release tests,
 #      and (via `github = 1` in dist.ini) attaches the tarball to the release
 #   3. dzil rewrites some tracked files at release time (eg. Changes), so
@@ -46,12 +46,16 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if gh release view "$VERSION" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null 2>&1; then
-            echo "Version $VERSION already tagged/released; nothing to do."
-            echo "needed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "needed=true" >> "$GITHUB_OUTPUT"
-          fi
+          # new releases are tagged v<version>; a bare <version> tag or release
+          # counts as already released too
+          released=false
+          for tag in "v$VERSION" "$VERSION"; do
+            if gh release view "$tag" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+              echo "Version $VERSION already tagged/released as $tag; nothing to do."
+              released=true
+            fi
+          done
+          echo "needed=$([ "$released" = true ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Perl
         if: steps.check.outputs.needed == 'true'
@@ -75,9 +79,9 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           SHA: ${{ github.sha }}
         run: |
-          gh release create "$VERSION" \
+          gh release create "v$VERSION" \
             --target "$SHA" \
-            --title "$VERSION" \
+            --title "v$VERSION" \
             --generate-notes
 
       - name: Release (dzil release)
@@ -90,7 +94,7 @@ jobs:
         if: failure() && steps.check.outputs.needed == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: gh release delete "$VERSION" --cleanup-tag --yes || true
+        run: gh release delete "v$VERSION" --cleanup-tag --yes || true
 
       # dzil release rewrites tracked files (eg. NextRelease updates Changes).
       # Those are not part of the tagged commit, so send them back to main
