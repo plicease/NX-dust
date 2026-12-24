@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   cip2:
-    uses: uperl/rust-upt-cip2/.github/workflows/distribution.yml@main
+    uses: uperl/rust-upt-cip2/.github/workflows/distribution.yml@v0
 
   # GitHub does not count the checks of a run started by workflow_dispatch towards
   # a pull request, but it does count a commit status. This has the name of the
